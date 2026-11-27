@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08090D">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Elite Tracker">
+<meta name="robots" content="noindex, nofollow">
+<title>Elite Staff Tracker</title>
+<link rel="icon" type="image/png" href="https://www.eliteesi.ca/wp-content/uploads/2025/03/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="https://www.eliteesi.ca/wp-content/uploads/2025/03/apple-touch-icon.png">
+<style>
+/* Elite Staff Tracker - mobile admin dashboard. Created by ENG/Muhammed Ahmed */
+:root{--bg:#08090D;--panel:#12151C;--panel2:#181C25;--field:#1C212B;--border:#262C38;--track:#1D232D;
+--text:#F2F5F9;--muted:#7D8797;--dim:#4A5262;--teal:#2FE6C8;--orange:#FF9F43;--red:#FF5C6C;--yellow:#F5D04C;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 "Segoe UI",Roboto,-apple-system,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);min-height:100vh;display:flex;flex-direction:column}
+main{flex:1;width:100%;max-width:1100px;margin:0 auto;padding:16px}
+.hide{display:none!important}
+/* login */
+#login{min-height:calc(100vh - 60px);display:grid;place-items:center}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:18px}
+.login{width:min(380px,100%);padding:26px 22px}
+.login img{display:block;width:240px;max-width:100%;margin:0 auto 6px;animation:rise .9s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.login h1{font-size:22px;text-align:center;margin:8px 0 2px;font-weight:600}
+.sub{color:var(--muted);text-align:center;font-size:13px;margin:0 0 20px}
+label{display:block;color:var(--muted);font-size:13px;margin:12px 0 4px}
+input[type=text],input[type=password]{width:100%;font:16px inherit;font-family:inherit;color:var(--text);background:var(--field);border:1px solid var(--border);border-radius:12px;padding:12px 14px;outline:none}
+input:focus{border-color:var(--teal)}
+.check{display:flex;align-items:center;gap:8px;margin:14px 0 18px;color:var(--muted);font-size:13px}
+.check input{width:18px;height:18px;accent-color:var(--teal)}
+button{font:600 15px inherit;font-family:inherit;border-radius:14px;border:0;cursor:pointer;min-height:46px}
+.primary{width:100%;background:var(--teal);color:#04110F}
+.primary:disabled{opacity:.5}
+.ghost{background:var(--panel2);color:var(--teal);border:1px solid #2a4a49;padding:0 14px;min-height:38px;font-size:13px}
+.msg{color:var(--red);text-align:center;font-size:13px;min-height:18px;margin-top:12px;white-space:pre-line}
+/* dashboard */
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+header img{height:34px;width:auto}
+header .t{flex:1;min-width:150px}
+header .t b{display:block;font-size:19px;font-weight:600;line-height:1.2}
+header .t span{font-size:12px;color:var(--muted)}
+.cap{color:var(--teal);font-size:11px;font-weight:700;letter-spacing:.02em}
+.summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.summary div{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:10px 8px;text-align:center}
+.summary b{display:block;font-size:22px;font-weight:600}
+.summary span{font-size:11px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.emp{padding:14px;border-radius:18px}
+.emp.alert{border-color:#5a2730;box-shadow:0 0 0 1px #5a2730 inset}
+.top{display:flex;gap:14px;align-items:center}
+.ring{flex:none;width:104px;height:104px}
+.ring text{font-family:inherit}
+.who b{font-size:18px;font-weight:600;display:block}
+.who .st{font-size:13px;font-weight:600}
+.who .since{font-size:12px;color:var(--muted)}
+.rows{margin-top:12px;border-top:1px solid var(--border);padding-top:8px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:14px}
+.row span:first-child{color:var(--muted)}
+.row span:last-child{text-align:right;white-space:nowrap}
+.bad{color:var(--red)!important;font-weight:600}
+.ok{color:var(--teal)}
+.bar{height:6px;border-radius:6px;background:var(--track);overflow:hidden;margin:2px 0 6px}
+.bar i{display:block;height:100%;border-radius:6px}
+.note{color:var(--muted);font-size:12px;margin-top:14px;line-height:1.6}
+.err{background:#2a1216;border:1px solid #5a2730;color:#ffb3bb;border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:12px}
+footer{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11px;padding:10px 16px;border-top:1px solid var(--border);background:var(--panel);color:var(--muted)}
+footer i{color:var(--teal)}
+@media (max-width:420px){.summary b{font-size:19px}.ring{width:92px;height:92px}}
+@media (prefers-reduced-motion:reduce){.login img{animation:none}}
+</style>
+</head>
+<body>
+<main>
+  <section id="login">
+    <form class="card login" id="loginForm" autocomplete="on">
+      <img src="https://eliteesi.ca/wp-content/uploads/2025/02/EliteESI_Logo-transparent.png" alt="Elite Enterprise Solutions">
+      <h1>Elite Staff Tracker</h1>
+      <p class="sub">Live dashboard · admin sign in</p>
+      <label for="u">Username</label>
+      <input id="u" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+      <label for="p">Password</label>
+      <input id="p" type="password" autocomplete="current-password" required>
+      <div class="check"><input id="remember" type="checkbox"><label for="remember" style="margin:0">Keep me signed in on this phone</label></div>
+      <button class="primary" id="signin" type="submit">Sign in</button>
+      <div class="msg" id="loginMsg"></div>
+    </form>
+  </section>
+
+  <section id="dash" class="hide">
+    <header>
+      <img src="https://eliteesi.ca/wp-content/uploads/2025/02/EliteESI_Logo-transparent.png" alt="Elite Enterprise Solutions">
+      <div class="t"><span class="cap">ELITE STAFF TRACKER</span><b>Live dashboard</b><span id="updated">Loading…</span></div>
+      <button class="ghost" id="refresh" type="button">Refresh</button>
+      <button class="ghost" id="logout" type="button">Sign out</button>
+    </header>
+    <div id="err" class="err hide"></div>
+    <div class="summary" id="summary"></div>
+    <div class="grid" id="grid"></div>
+    <p class="note" id="legend"></p>
+  </section>
+</main>
+<footer><span>Elite Enterprise Solutions</span><i>Created by ENG/Muhammed Ahmed</i></footer>
+
+<script>
+{
+// ---------------- settings (same as config.py) ----------------
+const CFG = {
+  url: "https://yxloecepctrzmbrnqead.supabase.co", key: "sb_publishable_8KZQLhXll4mOF-AUnkRXCQ_KNFH6mBO", tz: "Africa/Cairo",
+  shiftStart: [15, 0], shiftLenMin: 9 * 60, cutoffH: 6, graceMin: 5,
+  heartbeatSec: 300, refreshSec: 20,
+  breaks: {
+    normal:   { label: "Break",    limit: 60, per: "shift" },
+    bathroom: { label: "Bathroom", limit: 10, per: "each" },
+    prayer:   { label: "Prayer",   limit: 15, per: "each" },
+  },
+};
+const KEYS = Object.keys(CFG.breaks);
+const COLOR = { working: "var(--teal)", break: "var(--orange)", idle: "var(--yellow)", offline: "var(--dim)", alert: "var(--red)" };
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// ---------------- time helpers (Cairo) ----------------
+const fmtParts = new Intl.DateTimeFormat("en-US", { timeZone: CFG.tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+function parts(ms) {
+  const o = {}; for (const p of fmtParts.formatToParts(new Date(ms))) o[p.type] = +p.value || 0;
+  return { y: o.year, m: o.month, d: o.day, h: o.hour % 24, mi: o.minute, s: o.second };
+}
+function tzOffset(ms) { const p = parts(ms); return Date.UTC(p.y, p.m - 1, p.d, p.h, p.mi, p.s) - Math.floor(ms / 1000) * 1000; }
+function wallToUtc(y, m, d, h, mi) { const g = Date.UTC(y, m - 1, d, h, mi); return g - tzOffset(g - tzOffset(g)); }
+function shiftDateOf(ms) { const p = parts(ms - CFG.cutoffH * 3600e3); return { y: p.y, m: p.m, d: p.d }; }
+function shiftBounds(sd) { const st = wallToUtc(sd.y, sd.m, sd.d, CFG.shiftStart[0], CFG.shiftStart[1]); return [st, st + CFG.shiftLenMin * 60e3]; }
+function dayStart(sd) { return wallToUtc(sd.y, sd.m, sd.d, CFG.cutoffH, 0); }
+function t12(ms, sec) { if (ms == null) return ""; const p = parts(ms); const h = p.h % 12 || 12; return `${h}:${String(p.mi).padStart(2, "0")}${sec ? ":" + String(p.s).padStart(2, "0") : ""} ${p.h < 12 ? "AM" : "PM"}`; }
+function dur(s) { s = Math.max(0, Math.floor(s)); return `${Math.floor(s / 3600)}:${String(Math.floor(s % 3600 / 60)).padStart(2, "0")}`; }
+function clock(s) { s = Math.max(0, Math.floor(s)); const z = n => String(n).padStart(2, "0"); return `${z(Math.floor(s / 3600))}:${z(Math.floor(s % 3600 / 60))}:${z(s % 60)}`; }
+function mins(m) { return m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m` : `${m} min`; }
+
+// ---------------- events -> one day (same rules as the desktop app) ----------------
+function replay(evs, sd, now) {
+  const day = { first: null, last: null, gross: 0, breaks: {}, counts: {}, overEach: {}, idle: 0, state: "offline", btype: null, since: null, seen: null, autoLogout: false };
+  for (const k of KEYS) { day.breaks[k] = 0; day.counts[k] = 0; day.overEach[k] = 0; }
+  let session = null, brk = null, idle = null;
+  const closeBreak = (t, keep) => {
+    if (brk == null) return;
+    const s = (t - brk) / 1000, r = CFG.breaks[day.btype];
+    day.breaks[day.btype] += s;
+    if (r.per === "each" && s > r.limit * 60) day.overEach[day.btype] += s - r.limit * 60;
+    if (keep) return;
+    day.counts[day.btype]++; brk = null;
+  };
+  const closeIdle = (t, keep) => { if (idle == null) return; day.idle += (t - idle) / 1000; if (!keep) idle = null; };
+  for (const ev of evs) {
+    const t = Date.parse(ev.event_ts), et = ev.event_type;
+    day.seen = day.seen == null ? t : Math.max(day.seen, t);
+    if (et === "login") { if (session == null) { session = t; day.first ??= t; day.state = "working"; day.since = t; } continue; }
+    if (session == null) continue;
+    if (et === "break_start" && (day.state === "working" || day.state === "idle")) {
+      closeIdle(t); brk = t; day.btype = CFG.breaks[ev.break_type] ? ev.break_type : "normal"; day.state = "break"; day.since = t;
+    } else if (et === "break_end" && day.state === "break") { closeBreak(t); day.state = "working"; day.since = t; }
+    else if (et === "idle_start" && day.state === "working") { idle = t; day.state = "idle"; day.since = t; }
+    else if (et === "idle_end" && day.state === "idle") { closeIdle(t); day.state = "working"; day.since = t; }
+    else if (et === "logout") {
+      closeBreak(t); closeIdle(t); day.gross += (t - session) / 1000; session = null; day.last = t;
+      day.autoLogout = ev.note === "auto"; day.state = "offline"; day.since = t; day.btype = null;
+    }
+  }
+  if (session != null) {
+    if (day.state === "break") { closeBreak(now, true); day.counts[day.btype]++; }
+    closeIdle(now, true); day.gross += Math.max(0, (now - session) / 1000);
+  }
+  day.breakTotal = KEYS.reduce((a, k) => a + day.breaks[k], 0);
+  day.net = Math.max(0, day.gross - day.breakTotal);
+  day.over = k => CFG.breaks[k].per === "shift" ? Math.max(0, day.breaks[k] - CFG.breaks[k].limit * 60) : day.overEach[k];
+  day.overTotal = KEYS.reduce((a, k) => a + day.over(k), 0);
+  return day;
+}
+function lateness(day, sd, now) {
+  const [st, en] = shiftBounds(sd);
+  if (day.first != null) { const m = (day.first - st) / 60e3; return [m > CFG.graceMin ? Math.floor(m) : 0, false]; }
+  const m = Math.floor((now - st) / 60e3);
+  return st < now && now < en && m > CFG.graceMin ? [m, true] : [0, false];
+}
+
+// ---------------- Supabase ----------------
+let creds = null, offset = 0, emps = [], events = [], sd = null, loadedAt = null, lastTry = 0, failed = false;
+const now = () => Date.now() + offset;
+async function rpc(fn, params) {
+  const h = { apikey: CFG.key, "Content-Type": "application/json" };
+  if (!CFG.key.startsWith("sb_")) h.Authorization = "Bearer " + CFG.key;
+  let r;
+  try { r = await fetch(`${CFG.url}/rest/v1/rpc/${fn}`, { method: "POST", headers: h, body: JSON.stringify(params) }); }
+  catch (e) { throw new Error("No internet connection, or the server can't be reached."); }
+  const txt = await r.text(); let data = null; try { data = txt ? JSON.parse(txt) : null; } catch (e) {}
+  if (!r.ok) throw new Error((data && data.message) || `Server error ${r.status}`);
+  return data;
+}
+const auth = () => ({ p_username: creds.u, p_password: creds.p });
+
+async function signIn(u, p, remember) {
+  const t0 = Date.now();
+  const info = await rpc("app_login", { p_username: u, p_password: p });
+  const t1 = Date.now();
+  if (!info.is_admin) throw new Error("This page is for the admin account only.");
+  offset = Date.parse(info.server_now) - (t0 + t1) / 2;
+  creds = { u, p };
+  try {
+    sessionStorage.setItem("est", JSON.stringify(creds));
+    if (remember) localStorage.setItem("est", JSON.stringify(creds)); else localStorage.removeItem("est");
+  } catch (e) {}
+  $("login").classList.add("hide"); $("dash").classList.remove("hide");
+  await load(); render();
+}
+function signOut() {
+  creds = null; emps = []; events = []; loadedAt = null;
+  try { sessionStorage.removeItem("est"); localStorage.removeItem("est"); } catch (e) {}
+  $("dash").classList.add("hide"); $("login").classList.remove("hide"); $("p").value = "";
+}
+async function load() {
+  if (!creds) return;
+  lastTry = Date.now();
+  const n = now(), cur = shiftDateOf(n);
+  try {
+    const [e1, e2] = await Promise.all([
+      rpc("app_admin_employees", auth()),
+      rpc("app_admin_events", { ...auth(), p_from: new Date(dayStart(cur)).toISOString(), p_to: new Date(n + 5 * 60e3).toISOString() }),
+    ]);
+    emps = (e1 || []).filter(e => e.active !== false); events = e2 || []; sd = cur; loadedAt = now(); failed = false;
+    $("err").classList.add("hide");
+  } catch (e) {
+    failed = true; $("err").textContent = "Update failed: " + e.message; $("err").classList.remove("hide");
+    if (/Invalid username|Admin only/.test(e.message)) signOut();
+  }
+}
+
+// ---------------- drawing ----------------
+function ring(frac, color, title, value) {
+  const r = 42, c = 2 * Math.PI * r, f = Math.max(0, Math.min(1, frac || 0));
+  return `<svg class="ring" viewBox="0 0 104 104" aria-hidden="true">
+    <circle cx="52" cy="52" r="${r}" fill="none" stroke="var(--track)" stroke-width="9"/>
+    ${f > 0.001 ? `<circle cx="52" cy="52" r="${r}" fill="none" stroke="${color}" stroke-opacity=".22" stroke-width="15" stroke-dasharray="${f * c} ${c}" transform="rotate(-90 52 52)"/>
+    <circle cx="52" cy="52" r="${r}" fill="none" stroke="${color}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${f * c} ${c}" transform="rotate(-90 52 52)"/>` : ""}
+    <text x="52" y="44" text-anchor="middle" font-size="8.5" font-weight="700" fill="${color}">${esc(title)}</text>
+    <text x="52" y="62" text-anchor="middle" font-size="15" font-weight="600" fill="var(--text)">${esc(value)}</text></svg>`;
+}
+const row = (k, v, bad) => `<div class="row"><span>${k}</span><span class="${bad ? "bad" : ""}">${v}</span></div>`;
+
+function render() {
+  if (!creds || loadedAt == null) return;
+  const n = now(), stale = (CFG.heartbeatSec * 2 + 60) * 1000;
+  const [st, en] = shiftBounds(sd);
+  const tally = { working: 0, break: 0, out: 0, alert: 0 };
+  const cards = emps.map(emp => {
+    const evs = events.filter(e => e.employee_id === emp.id);
+    const d = replay(evs, sd, n);
+    const [late, notIn] = lateness(d, sd, n);
+    let status = d.state === "break" ? CFG.breaks[d.btype].label : { working: "Working", idle: "Idle", offline: "Offline" }[d.state];
+    let color = COLOR[d.state], alert = false;
+    if (d.state !== "offline" && d.seen != null && n - d.seen > stale) { status = "No signal"; color = COLOR.alert; alert = true; }
+    if (notIn) { status = "Not logged in"; color = COLOR.alert; alert = true; }
+    if (late || d.overTotal >= 60) alert = true;
+    let frac = 0;
+    if (d.state === "break") { const r = CFG.breaks[d.btype]; const used = r.per === "shift" ? d.breaks[d.btype] : (n - d.since) / 1000; frac = used / (r.limit * 60); if (frac > 1) color = COLOR.alert; }
+    else if (d.state !== "offline") frac = (n - st) / (en - st);
+    if (d.state === "working" || d.state === "idle") tally.working++; else if (d.state === "break") tally.break++;
+    if (notIn || (d.state === "offline" && !d.first)) tally.out++;
+    if (alert) tally.alert++;
+    const timer = d.state !== "offline" && d.since ? clock((n - d.since) / 1000) : "--:--";
+    const breaks = KEYS.map(k => {
+      const r = CFG.breaks[k], used = d.breaks[k], over = d.over(k);
+      const pct = r.per === "shift" ? Math.min(100, used / (r.limit * 60) * 100) : 0;
+      const txt = `${dur(used)}${r.per === "shift" ? ` / ${r.limit}m` : ""}${d.counts[k] ? ` · ${d.counts[k]}×` : ""}`;
+      return row(esc(r.label), txt + (over >= 60 ? ` · +${mins(Math.floor(over / 60))}` : ""), over >= 60) +
+        (r.per === "shift" ? `<div class="bar"><i style="width:${pct}%;background:${over > 0 ? "var(--red)" : "var(--orange)"}"></i></div>` : "");
+    }).join("");
+    return `<article class="card emp${alert ? " alert" : ""}">
+      <div class="top">${ring(frac, color, status.toUpperCase(), timer)}
+        <div class="who"><b>${esc(emp.full_name)}</b>
+          <div class="st" style="color:${color}">${esc(status)}</div>
+          <div class="since">${d.since && d.state !== "offline" ? "since " + t12(d.since) : (d.last ? "logged out " + t12(d.last) : "")}</div></div></div>
+      <div class="rows">
+        ${row("Login", d.first ? t12(d.first) : "—")}
+        ${row("Late login", late ? (notIn ? `${mins(late)} · not in` : mins(late)) : (d.first ? '<span class="ok">On time</span>' : "—"), late > 0)}
+        ${row("Net work", dur(d.net))}
+        ${breaks}
+        ${row("Break over", d.overTotal >= 60 ? mins(Math.floor(d.overTotal / 60)) : '<span class="ok">None</span>', d.overTotal >= 60)}
+        ${row("Idle", dur(d.idle))}
+        ${row("Last signal", d.seen ? t12(d.seen) : "—")}
+      </div></article>`;
+  });
+  $("grid").innerHTML = cards.join("") || '<p class="note">No employees yet.</p>';
+  $("summary").innerHTML = [["Working", tally.working, "var(--teal)"], ["On break", tally.break, "var(--orange)"],
+    ["Not in", tally.out, "var(--muted)"], ["Alerts", tally.alert, tally.alert ? "var(--red)" : "var(--muted)"]]
+    .map(([l, v, c]) => `<div><b style="color:${c}">${v}</b><span>${l}</span></div>`).join("");
+  if (!failed) $("updated").textContent = `Shift ${t12(st)} – ${t12(en)} · updated ${t12(loadedAt, true)}`;
+}
+$("legend").textContent = `Late login counts from ${t12(shiftBounds(shiftDateOf(Date.now()))[0])} after ${CFG.graceMin} minutes of grace. Break: ${CFG.breaks.normal.limit} min per shift · Bathroom: ${CFG.breaks.bathroom.limit} min each · Prayer: ${CFG.breaks.prayer.limit} min each. Red = late, over a break limit, or no signal from the PC.`;
+
+// ---------------- wiring ----------------
+$("loginForm").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  $("signin").disabled = true; $("loginMsg").style.color = "var(--muted)"; $("loginMsg").textContent = "Signing in…";
+  try { await signIn($("u").value.trim().toLowerCase(), $("p").value, $("remember").checked); $("loginMsg").textContent = ""; }
+  catch (e) { $("loginMsg").style.color = "var(--red)"; $("loginMsg").textContent = e.message; }
+  finally { $("signin").disabled = false; }
+});
+$("logout").addEventListener("click", signOut);
+$("refresh").addEventListener("click", async () => { await load(); render(); });
+document.addEventListener("visibilitychange", async () => { if (!document.hidden && creds) { await load(); render(); } });
+setInterval(() => {
+  if (!creds || document.hidden) return;
+  render();
+  if (Date.now() - lastTry >= CFG.refreshSec * 1000) load().then(render);
+}, 1000);
+(async () => {
+  let saved = null;
+  try { saved = JSON.parse(sessionStorage.getItem("est") || localStorage.getItem("est") || "null"); } catch (e) {}
+  if (saved && saved.u) {
+    $("u").value = saved.u;
+    try { await signIn(saved.u, saved.p, !!localStorage.getItem("est")); } catch (e) { $("loginMsg").textContent = e.message; }
+  }
+})();
+}
+</script>
+</body>
+</html>
