@@ -209,7 +209,21 @@ const dow = d => new Date(Date.UTC(d.y, d.m - 1, d.d)).getUTCDay();   // 0 = Sun
 const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const MONTH = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 function shiftDateOf(ms) { const p = parts(ms - CFG.cutoffH * 3600e3); return { y: p.y, m: p.m, d: p.d }; }
-function shiftBounds(sd) { const st = wallToUtc(sd.y, sd.m, sd.d, CFG.shiftStart[0], CFG.shiftStart[1]); return [st, st + CFG.shiftLenMin * 60e3]; }
+const SHIFTS = {};   // full_name -> [startH, startM, lengthMin] (own hours set in Supabase)
+function rememberShifts(list) {
+  for (const e of list || []) {
+    if (e.shift_start && e.shift_end) {
+      const [a, b] = e.shift_start.split(":").map(Number), [c, d] = e.shift_end.split(":").map(Number);
+      let len = (c * 60 + d) - (a * 60 + b); if (len <= 0) len += 24 * 60;
+      SHIFTS[e.full_name] = [a, b, len];
+    } else delete SHIFTS[e.full_name];
+  }
+}
+function shiftBounds(sd, who) {
+  const own = who && SHIFTS[who], h = own ? own[0] : CFG.shiftStart[0], m = own ? own[1] : CFG.shiftStart[1];
+  const st = wallToUtc(sd.y, sd.m, sd.d, h, m);
+  return [st, st + (own ? own[2] : CFG.shiftLenMin) * 60e3];
+}
 function dayStart(sd) { return wallToUtc(sd.y, sd.m, sd.d, CFG.cutoffH, 0); }
 function t12(ms, sec) { if (ms == null) return ""; const p = parts(ms); const h = p.h % 12 || 12; return `${h}:${String(p.mi).padStart(2, "0")}${sec ? ":" + String(p.s).padStart(2, "0") : ""} ${p.h < 12 ? "AM" : "PM"}`; }
 function clock(s) { s = Math.max(0, Math.floor(s)); const z = n => String(n).padStart(2, "0"); return `${z(Math.floor(s / 3600))}:${z(Math.floor(s % 3600 / 60))}:${z(s % 60)}`; }
@@ -226,7 +240,7 @@ function daysText(list) {
 }
 
 // ---------------- events -> one day (same rules as the desktop app) ----------------
-function replay(evs, sd, now) {
+function replay(evs, sd, now, who) {
   const day = { first: null, last: null, gross: 0, breaks: {}, counts: {}, overEach: {}, idle: 0, state: "offline", btype: null,
     since: null, seen: null, calls: 0, callCount: 0, onCall: false, callSince: null, autoLogout: false, missing: false };
   for (const k of KEYS) { day.breaks[k] = 0; day.counts[k] = 0; day.overEach[k] = 0; }
@@ -271,13 +285,13 @@ function replay(evs, sd, now) {
   day.net = Math.max(0, day.gross - day.breakTotal);
   day.over = k => CFG.breaks[k].per === "shift" ? Math.max(0, day.breaks[k] - CFG.breaks[k].limit * 60) : day.overEach[k];
   day.overTotal = KEYS.reduce((a, k) => a + day.over(k), 0);
-  const st = shiftBounds(sd)[0];
+  const st = shiftBounds(sd, who)[0];
   day.lateMin = day.first != null && (day.first - st) / 60e3 > CFG.graceMin ? Math.floor((day.first - st) / 60e3) : 0;
   return day;
 }
-function lateness(day, sd, now) {
+function lateness(day, sd, now, who) {
   if (day.first != null) return [day.lateMin, false];
-  const [st, en] = shiftBounds(sd), m = Math.floor((now - st) / 60e3);
+  const [st, en] = shiftBounds(sd, who), m = Math.floor((now - st) / 60e3);
   return st < now && now < en && m > CFG.graceMin ? [m, true] : [0, false];
 }
 
@@ -326,7 +340,7 @@ async function load() {
       rpc("app_admin_employees", auth()),
       rpc("app_admin_events", { ...auth(), p_from: new Date(dayStart(cur)).toISOString(), p_to: new Date(n + 5 * 60e3).toISOString() }),
     ]);
-    emps = (e1 || []).filter(e => e.active !== false); events = e2 || []; sd = cur; loadedAt = now(); failed = false;
+    rememberShifts(e1); emps = (e1 || []).filter(e => e.active !== false); events = e2 || []; sd = cur; loadedAt = now(); failed = false;
     try { leaves = await rpc("app_admin_leaves", { ...auth(), p_year: leaveYear }); } catch (e) { /* live view works without it */ }
     $("err").classList.add("hide");
   } catch (e) {
@@ -357,10 +371,13 @@ function renderLive() {
   const n = now(), stale = (CFG.heartbeatSec * 2 + 60) * 1000;
   const [st, en] = shiftBounds(sd);
   const onLeave = leaveTodayIds();
+  const hours = new Set();
   const tally = { working: 0, call: 0, break: 0, out: 0, leave: 0, alert: 0 };
   const cards = emps.map(emp => {
-    const d = replay(events.filter(e => e.employee_id === emp.id), sd, n);
-    let [late, notIn] = lateness(d, sd, n);
+    const d = replay(events.filter(e => e.employee_id === emp.id), sd, n, emp.full_name);
+    let [late, notIn] = lateness(d, sd, n, emp.full_name);
+    const [est, een] = shiftBounds(sd, emp.full_name);
+    hours.add(`${t12(est)} – ${t12(een)}`);
     const leave = onLeave.has(emp.id) && !d.first;
     if (leave) { late = 0; notIn = false; }
     let status = d.state === "break" ? CFG.breaks[d.btype].label : { working: "Working", idle: "Idle", offline: "Offline" }[d.state];
@@ -375,7 +392,7 @@ function renderLive() {
     let frac = 0;
     if (leave) frac = 1;
     else if (d.state === "break") { const r = CFG.breaks[d.btype]; frac = (r.per === "shift" ? d.breaks[d.btype] : (n - d.since) / 1000) / (r.limit * 60); }
-    else if (d.state !== "offline") frac = (n - st) / (en - st);
+    else if (d.state !== "offline") frac = (n - est) / (een - est);
     const timer = status === "On a call" && d.callSince ? clock((n - d.callSince) / 1000)
                 : d.state !== "offline" && d.since ? clock((n - d.since) / 1000) : "--:--";
     if (leave) tally.leave++; else if (status === "On a call") tally.call++;
@@ -396,7 +413,7 @@ function renderLive() {
       <div class="top">${ring(frac, color, status.toUpperCase(), leave ? "--:--" : timer)}
         <div class="who"><b>${esc(emp.full_name)}</b>
           <div class="st" style="color:${color}">${esc(status)}</div>
-          <div class="since">${leave ? "Enjoy the day off" : status === "On a call" && d.callSince ? "call started " + t12(d.callSince) : d.since && d.state !== "offline" ? "since " + t12(d.since) : (d.last ? "logged out " + t12(d.last) : "")}</div></div></div>
+          <div class="since">${SHIFTS[emp.full_name] ? `Shift ${t12(est)} – ${t12(een)}<br>` : ""}${leave ? "Enjoy the day off" : status === "On a call" && d.callSince ? "call started " + t12(d.callSince) : d.since && d.state !== "offline" ? "since " + t12(d.since) : (d.last ? "logged out " + t12(d.last) : "")}</div></div></div>
       <div class="rows">
         ${row("Login", d.first ? t12(d.first) : "—")}
         ${row("Late login", lateCell[0], lateCell[1])}
@@ -414,7 +431,7 @@ function renderLive() {
     ["On break", tally.break, "var(--orange)"], ["Not in", tally.out, tally.out ? "var(--red)" : "var(--muted)"],
     ["On leave", tally.leave, "var(--blue)"], ["Alerts", tally.alert, tally.alert ? "var(--red)" : "var(--muted)"]]
     .map(([l, v, c]) => `<div><b style="color:${c}">${v}</b><span>${l}</span></div>`).join("");
-  if (!failed) $("updated").textContent = `Shift ${t12(st)} – ${t12(en)} · updated ${t12(loadedAt, true)}`;
+  if (!failed) $("updated").textContent = `Shift ${[...hours].join(" / ") || `${t12(st)} – ${t12(en)}`} · updated ${t12(loadedAt, true)}`;
 }
 
 // ---------------- reports tab ----------------
@@ -459,6 +476,7 @@ async function loadReport() {
     const from = dayStart(a), to = dayStart(addDays(b, 1));
     const [e1, evs] = await Promise.all([rpc("app_admin_employees", auth()),
       rpc("app_admin_events", { ...auth(), p_from: new Date(from).toISOString(), p_to: new Date(to).toISOString() })]);
+    rememberShifts(e1);
     const leaveDays = {};
     try {
       for (let y = a.y; y <= b.y; y++) {
@@ -476,7 +494,7 @@ async function loadReport() {
     const per = {};
     for (const [k, list] of Object.entries(groups)) {
       const [name, day] = k.split("|"); list.sort((x, y) => Date.parse(x.event_ts) - Date.parse(y.event_ts) || (x.id || 0) - (y.id || 0));
-      const d = replay(list, fromIso(day), n2);
+      const d = replay(list, fromIso(day), n2, name);
       if (d.first) (per[name] ||= []).push(d);
     }
     const names = (e1 || []).filter(e => e.active !== false).map(e => e.full_name);
@@ -566,7 +584,7 @@ function showTab(k) {
   window.scrollTo(0, 0);
 }
 function renderAll() { renderLive(); updateBadge(); if (tab === "leave") renderLeave(); }
-$("legend").textContent = `Late login counts from ${t12(shiftBounds(shiftDateOf(Date.now()))[0])} after ${CFG.graceMin} minutes of grace. Break: ${CFG.breaks.normal.limit} min per shift · Bathroom: ${CFG.breaks.bathroom.limit} min each · Prayer: ${CFG.breaks.prayer.limit} min each. Violet = on a call · Blue = annual leave · Red = late, over a break limit, or no signal from the PC.`;
+$("legend").textContent = `Late login counts from each person's shift start (default ${t12(shiftBounds(shiftDateOf(Date.now()))[0])}) after ${CFG.graceMin} minutes of grace. Break: ${CFG.breaks.normal.limit} min per shift · Bathroom: ${CFG.breaks.bathroom.limit} min each · Prayer: ${CFG.breaks.prayer.limit} min each. Violet = on a call · Blue = annual leave · Red = late, over a break limit, or no signal from the PC.`;
 $("quick").innerHTML = [["Today","today"],["Yesterday","yesterday"],["This week","week"],["This month","month"],["Last month","last"],["Last 7 days","7"]]
   .map(([t, k]) => `<button type="button" data-q="${k}">${t}</button>`).join("");
 $("quick").addEventListener("click", e => { const k = e.target.dataset.q; if (k) quickRange(k); });
