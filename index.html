@@ -106,6 +106,16 @@ th{color:var(--muted);font-weight:600;font-size:12px;text-align:center;padding:8
 td{text-align:center;padding:9px 4px;border-top:1px solid var(--border)}
 th:first-child,td:first-child{text-align:left;padding-left:10px}
 .hist{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--border);font-size:13px}
+/* screen view */
+.scrbtn{width:100%;margin-top:10px}
+.modal{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:10px}
+.mbox{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:14px;width:100%;max-width:1000px;max-height:94vh;overflow:auto}
+.mhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.mhead b{font-size:17px}
+.mhead button{background:none;color:var(--muted);font-size:22px;min-height:36px;padding:0 6px}
+.scrwrap{overflow:auto;margin-top:10px;border-radius:10px;background:var(--panel2);min-height:120px}
+#scrImg{display:block;width:100%;cursor:zoom-in}
+#scrImg.full{width:auto;max-width:none;cursor:zoom-out}
 @media (max-width:420px){.summary b{font-size:19px}.ring{width:92px;height:92px}}
 @media (prefers-reduced-motion:reduce){.login img{animation:none}}
 </style>
@@ -172,6 +182,15 @@ th:first-child,td:first-child{text-align:left;padding-left:10px}
     </div>
   </section>
 </main>
+<div id="scr" class="modal hide">
+  <div class="mbox">
+    <div class="mhead"><b id="scrName"></b><button type="button" id="scrClose" aria-label="Close">✕</button></div>
+    <div id="scrStatus" class="muted" style="font-size:13px;margin-top:4px"></div>
+    <div class="scrwrap"><img id="scrImg" alt=""></div>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="ghost" type="button" id="scrAgain" style="flex:1">Refresh</button></div>
+    <p class="note" style="margin-top:8px">Tap the picture to zoom. It only works while the employee's app is open and the shift is started. Pictures are deleted after 1 day.</p>
+  </div>
+</div>
 <footer class="hide" id="foot"><span>Elite Enterprise Solutions</span><i>Created by ENG/Muhammed Ahmed</i></footer>
 <nav class="hide" id="nav">
   <button type="button" data-tab="live" class="on">Live</button>
@@ -326,6 +345,7 @@ async function signIn(u, p, remember) {
   await load(); renderAll();
 }
 function signOut() {
+  screenClose();
   creds = null; emps = []; events = []; leaves = null; loadedAt = null; knownPending = null;
   try { sessionStorage.removeItem("est"); localStorage.removeItem("est"); } catch (e) {}
   for (const id of ["app", "nav", "foot"]) $(id).classList.add("hide");
@@ -424,7 +444,7 @@ function renderLive() {
         ${row("Break over", overCell[0], overCell[1])}
         ${row("Idle", clock(d.idle), d.idle >= 60 ? "yel" : "dim")}
         ${row("Last signal", d.seen ? t12(d.seen) : "—", noSignal ? "red" : "")}
-      </div></article>`;
+      </div>${d.state !== "offline" ? `<button class="ghost small scrbtn" type="button" data-screen="${emp.id}" data-name="${esc(emp.full_name)}">View screen</button>` : ""}</article>`;
   });
   $("grid").innerHTML = cards.join("") || '<p class="note">No employees yet.</p>';
   $("summary").innerHTML = [["Working", tally.working, "var(--teal)"], ["On a call", tally.call, "var(--violet)"],
@@ -467,6 +487,7 @@ function quickRange(k) {
 let repReq = 0;
 async function loadReport() {
   const a = fromIso(cal.start), b = fromIso(cal.end), n = (Date.UTC(b.y, b.m - 1, b.d) - Date.UTC(a.y, a.m - 1, a.d)) / 864e5 + 1;
+  const lastDay = addDays({ y: b.y, m: b.m, d: 1 }, 40); const monthEnd = addDays({ y: lastDay.y, m: lastDay.m, d: 1 }, -0);
   const whole = a.d === 1 && a.m === b.m && a.y === b.y && iso(addDays(b, 1)).endsWith("-01");
   $("period").textContent = cal.start === cal.end ? `${a.d} ${MONTH[a.m - 1]} ${a.y}`
     : whole ? `${MONTH[a.m - 1]} ${a.y} · whole month` : `${a.d} ${MON[a.m - 1]} – ${b.d} ${MON[b.m - 1]} ${b.y} · ${n} days`;
@@ -572,6 +593,49 @@ async function decide(id, status) {
   catch (e) { alert(e.message); }
   await load(); renderAll();
 }
+
+// ---------------- view screen ----------------
+let scr = null;
+function scrStatus(t, cls) { $("scrStatus").textContent = t; $("scrStatus").className = cls || "muted"; }
+function scrShow(b64) { $("scrImg").src = "data:image/jpeg;base64," + b64; }
+function screenOpen(id, name) {
+  scr = { id: +id, name };
+  $("scrName").textContent = name; $("scrImg").removeAttribute("src"); $("scrImg").classList.remove("full");
+  $("scr").classList.remove("hide");
+  screenAsk();
+}
+function screenClose() { scr = null; $("scr").classList.add("hide"); $("scrImg").removeAttribute("src"); }
+async function screenAsk() {
+  const me = scr; if (!me) return;
+  $("scrAgain").disabled = true;
+  scrStatus(`Asking ${me.name}'s PC for a picture…`);
+  let last = null;
+  try {
+    const r = await rpc("app_admin_screen_request", { ...auth(), p_employee_id: me.id });
+    const req = Date.parse(r.requested_at), t0 = Date.now();
+    while (scr === me && Date.now() - t0 < 25000) {
+      await new Promise(ok => setTimeout(ok, 1500));
+      if (scr !== me) return;
+      const g = await rpc("app_admin_screen_get", { ...auth(), p_employee_id: me.id });
+      const taken = g && g.taken_at ? Date.parse(g.taken_at) : null;
+      if (taken && taken >= req && g.image) { scrShow(g.image); scrStatus("Taken at " + t12(taken, true), "ok"); return; }
+      last = g;
+    }
+    if (scr !== me) return;
+    let msg = "No answer. The app on that PC must be open and the shift started.";
+    if (last && last.image && last.taken_at) { scrShow(last.image); msg += ` Showing the last picture (${t12(Date.parse(last.taken_at))}).`; }
+    scrStatus(msg, "red");
+  } catch (e) {
+    if (scr === me) scrStatus("Couldn't get the picture: " + e.message, "red");
+  } finally {
+    if (scr === me) $("scrAgain").disabled = false;
+  }
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-screen]"); if (b) screenOpen(b.dataset.screen, b.dataset.name); });
+$("scrClose").addEventListener("click", screenClose);
+$("scr").addEventListener("click", e => { if (e.target.id === "scr") screenClose(); });
+$("scrAgain").addEventListener("click", screenAsk);
+$("scrImg").addEventListener("click", () => $("scrImg").classList.toggle("full"));
 
 // ---------------- wiring ----------------
 function showTab(k) {
